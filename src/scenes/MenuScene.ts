@@ -50,16 +50,19 @@ export class MenuScene extends Phaser.Scene {
         this.startButton.setInteractive({ useHandCursor: true });
 
         // Status gyroscope
-        this.gyroStatus = this.add.text(width / 2, height - 100, '', {
-            fontSize: '18px',
+        this.gyroStatus = this.add.text(width / 2, height - 150, '', {
+            fontSize: '16px',
             color: '#ffeb3b',
             align: 'center',
+            backgroundColor: '#000000',
+            padding: { x: 10, y: 10 },
+            wordWrap: { width: width - 40 },
         });
         this.gyroStatus.setOrigin(0.5);
 
         // Click sur le bouton
-        this.startButton.on('pointerdown', async () => {
-            await this.requestGyroPermission();
+        this.startButton.on('pointerdown', () => {
+            this.requestGyroPermission();
         });
 
         // Effet hover
@@ -75,30 +78,41 @@ export class MenuScene extends Phaser.Scene {
     /**
      * Demande la permission gyroscope (iOS) et lance le jeu
      */
-    private async requestGyroPermission(): Promise<void> {
-        try {
-            // iOS 13+ nécessite une permission explicite
-            if (typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
-                this.gyroStatus?.setText('Demande de permission gyroscope...');
+    private requestGyroPermission(): void {
+        let debugInfo = '🔍 Vérification...\n';
+        debugInfo += `DeviceOrientation: ${!!window.DeviceOrientationEvent}\n`;
+        debugInfo += `requestPermission: ${typeof (DeviceOrientationEvent as any).requestPermission}\n`;
+        debugInfo += `HTTPS: ${window.location.protocol === 'https:'}\n`;
+        debugInfo += `UserAgent: ${navigator.userAgent.substring(0, 50)}...`;
 
-                const permission = await (DeviceOrientationEvent as any).requestPermission();
+        this.gyroStatus?.setText(debugInfo);
 
-                if (permission === 'granted') {
-                    this.gyroStatus?.setText('✓ Permission accordée');
-                    this.startGame();
-                } else {
-                    this.gyroStatus?.setText('✗ Permission refusée - Le gyroscope ne fonctionnera pas');
-                    setTimeout(() => this.startGame(), 2000);
-                }
-            } else {
-                // Android ou navigateurs sans permission requise
-                this.gyroStatus?.setText('✓ Gyroscope disponible');
-                this.startGame();
-            }
-        } catch (error) {
-            console.error('Erreur permission gyroscope:', error);
-            this.gyroStatus?.setText('✗ Erreur gyroscope - Continuez quand même');
-            setTimeout(() => this.startGame(), 2000);
+        // iOS 13+ nécessite une permission explicite
+        if (typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
+            setTimeout(() => {
+                this.gyroStatus?.setText('📱 iOS détecté\nDemande permission...');
+            }, 1000);
+
+            (DeviceOrientationEvent as any).requestPermission()
+                .then((response: string) => {
+                    if (response === 'granted') {
+                        this.gyroStatus?.setText('✅ Permission accordée\nLancement du jeu...');
+                        setTimeout(() => this.startGame(), 500);
+                    } else {
+                        this.gyroStatus?.setText(`❌ Permission: ${response}\nLancement quand même...`);
+                        setTimeout(() => this.startGame(), 2000);
+                    }
+                })
+                .catch((error: Error) => {
+                    this.gyroStatus?.setText(`❌ Erreur:\n${error.message}\n${error.name}\nLancement quand même...`);
+                    setTimeout(() => this.startGame(), 3000);
+                });
+        } else {
+            // Android ou navigateurs sans permission requise
+            setTimeout(() => {
+                this.gyroStatus?.setText('✅ Android/Desktop\nGyroscope disponible\nLancement...');
+                setTimeout(() => this.startGame(), 500);
+            }, 1000);
         }
     }
 

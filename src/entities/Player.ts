@@ -4,6 +4,8 @@ import {
     PLAYER_JUMP_VELOCITY,
     PLAYER_MAX_SPEED,
     PLAYER_ACCELERATION,
+    PLAYER_MAX_JUMPS,
+    RESPAWN_INVINCIBILITY_TIME,
 } from '../utils/constants';
 
 /**
@@ -13,6 +15,9 @@ import {
 export class Player extends Phaser.Physics.Arcade.Sprite {
     private isJumping: boolean = false;
     private velocityX: number = 0;
+    private jumpCount: number = 0; // Compteur de sauts (pour double saut)
+    private isInvincible: boolean = false; // Invincibilité temporaire après respawn
+    private invincibilityTimer?: Phaser.Time.TimerEvent;
 
     constructor(scene: Phaser.Scene, x: number, y: number) {
         // Pour l'instant, utiliser un sprite simple
@@ -26,7 +31,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         // Configuration physique
         const body = this.body as Phaser.Physics.Arcade.Body;
         body.setGravityY(PLAYER_GRAVITY);
-        body.setCollideWorldBounds(true);
+        body.setCollideWorldBounds(true); // Collision avec les limites du monde
+        body.onWorldBounds = true; // Active les événements de collision
         body.setSize(40, 70); // Hitbox
         body.setMaxVelocity(PLAYER_MAX_SPEED, 1000);
 
@@ -88,17 +94,24 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     /**
-     * Fait sauter le joueur
+     * Fait sauter le joueur (avec support du double saut)
      */
     public jump(): void {
         const body = this.body as Phaser.Physics.Arcade.Body;
 
-        // Vérifier si au sol
-        if (body.touching.down && !this.isJumping) {
+        // Réinitialiser le compteur de sauts au sol
+        if (body.touching.down) {
+            this.jumpCount = 0;
+        }
+
+        // Autoriser le saut si on n'a pas dépassé le nombre max de sauts
+        if (this.jumpCount < PLAYER_MAX_JUMPS) {
             body.setVelocityY(PLAYER_JUMP_VELOCITY);
+            this.jumpCount++;
             this.isJumping = true;
 
-            // TODO: Jouer son de saut
+            // TODO: Jouer son de saut (différent pour double saut)
+            console.log(`Saut ${this.jumpCount}/${PLAYER_MAX_JUMPS}`);
         }
     }
 
@@ -108,9 +121,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     private updateAnimation(): void {
         const body = this.body as Phaser.Physics.Arcade.Body;
 
-        // Réinitialiser le flag de saut si on touche le sol
+        // Réinitialiser le flag de saut et le compteur si on touche le sol
         if (body.touching.down) {
             this.isJumping = false;
+            this.jumpCount = 0;
         }
 
         // TODO: Jouer les animations appropriées
@@ -135,9 +149,55 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     /**
+     * Active l'invincibilité temporaire (après respawn)
+     */
+    public makeInvincible(scene: Phaser.Scene): void {
+        this.isInvincible = true;
+
+        // Effet visuel clignotant
+        scene.tweens.add({
+            targets: this,
+            alpha: 0.3,
+            duration: 150,
+            yoyo: true,
+            repeat: Math.floor(RESPAWN_INVINCIBILITY_TIME / 300),
+            onComplete: () => {
+                this.alpha = 1;
+            },
+        });
+
+        // Timer d'invincibilité
+        if (this.invincibilityTimer) {
+            this.invincibilityTimer.destroy();
+        }
+
+        this.invincibilityTimer = scene.time.delayedCall(RESPAWN_INVINCIBILITY_TIME, () => {
+            this.isInvincible = false;
+            console.log('Invincibilité terminée');
+        });
+    }
+
+    /**
+     * Vérifie si le joueur est invincible
+     */
+    public getIsInvincible(): boolean {
+        return this.isInvincible;
+    }
+
+    /**
      * Update appelé chaque frame
      */
     public update(): void {
         // Logique supplémentaire si nécessaire
+    }
+
+    /**
+     * Nettoie les ressources
+     */
+    destroy(): void {
+        if (this.invincibilityTimer) {
+            this.invincibilityTimer.destroy();
+        }
+        super.destroy();
     }
 }

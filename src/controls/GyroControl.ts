@@ -16,16 +16,28 @@ export class GyroControl {
 
     /**
      * Configure les listeners du gyroscope
+     * Note: La permission doit avoir été demandée AVANT (via MenuScene sur iOS)
      */
     private setupGyroscope(): void {
-        if (window.DeviceOrientationEvent) {
-            window.addEventListener('deviceorientation', (event) => {
-                this.handleOrientation(event);
-            });
-            this.isActive = true;
-        } else {
+        if (!window.DeviceOrientationEvent) {
             console.warn('Gyroscope non disponible sur cet appareil');
+            return;
         }
+
+        // Activer directement le gyroscope
+        // La permission a déjà été demandée dans MenuScene pour iOS
+        this.enableGyroscope();
+    }
+
+    /**
+     * Active le listener du gyroscope
+     */
+    private enableGyroscope(): void {
+        window.addEventListener('deviceorientation', (event) => {
+            this.handleOrientation(event);
+        });
+        this.isActive = true;
+        console.log('✅ Gyroscope activé');
     }
 
     /**
